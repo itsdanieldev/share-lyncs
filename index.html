@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0d1020">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lyncs">
+  <title>Lyncs</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 흐린 앨범아트 배경 (두 장을 번갈아 크로스페이드) -->
+  <div class="backdrop" aria-hidden="true"><img id="bgA" alt=""><img id="bgB" alt=""></div>
+  <div class="shade" aria-hidden="true"></div>
+
+  <!-- 소유자: 처음 Spotify 연결 -->
+  <section class="panel" id="setup" hidden>
+    <h1>Lyncs</h1>
+    <p class="lead">차에서 Spotify로 듣는 노래의 가사를 동승자 화면에 실시간으로 보여줘요. 처음 한 번만 내 Spotify를 연결하면 돼요.</p>
+
+    <ol class="steps">
+      <li>
+        <p><a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify 개발자 대시보드</a>에서 앱을 만들고, Redirect URI에 아래 주소를 넣으세요.</p>
+        <div class="copy-row">
+          <code id="redirectUri"></code>
+          <button type="button" class="ghost" id="copyUri">복사</button>
+        </div>
+      </li>
+      <li>
+        <p>앱의 Client ID를 붙여 넣으세요.</p>
+        <input id="clientId" type="text" autocomplete="off" spellcheck="false" placeholder="Client ID (32자리)">
+      </li>
+      <li id="setupCodeStep">
+        <p>설정 코드를 넣으세요. 받은 설정 링크로 열었다면 이미 채워져 있어요.</p>
+        <input id="setupCode" type="text" autocomplete="off" spellcheck="false" placeholder="설정 코드">
+      </li>
+    </ol>
+
+    <button type="button" class="primary" id="login">Spotify 연결하기</button>
+    <p class="error" id="setupError" role="alert"></p>
+  </section>
+
+  <!-- 이미 다른 기기에서 연결된 경우 -->
+  <section class="panel" id="taken" hidden>
+    <h1>Lyncs</h1>
+    <p class="lead">이미 Spotify가 연결되어 있어요. 소유자 기기에서 Lyncs를 열고 QR 코드를 찍으면 가사를 볼 수 있어요.</p>
+  </section>
+
+  <!-- 소유자: 동승자 초대 -->
+  <section class="panel" id="owner" hidden>
+    <h1>동승자에게 보여주세요</h1>
+    <p class="lead">카메라로 QR 코드를 찍거나 링크를 받으면 로그인 없이 바로 가사가 나와요.</p>
+    <div class="qr" id="qr" role="img" aria-label="동승자용 링크 QR 코드"></div>
+    <div class="copy-row">
+      <code id="roomLink"></code>
+      <button type="button" class="ghost" id="copyLink">복사</button>
+    </div>
+    <button type="button" class="primary" id="shareLink">링크 보내기</button>
+    <a class="secondary" id="openHere" href="#">이 기기에서 가사 보기</a>
+    <div class="owner-actions">
+      <button type="button" class="ghost" id="rotate">링크 바꾸기</button>
+      <button type="button" class="ghost" id="reconnect">Spotify 다시 연결</button>
+      <button type="button" class="ghost danger" id="disconnect">Spotify 연결 해제</button>
+    </div>
+    <p class="note">링크를 바꾸면 이전 QR로 들어온 기기는 더 이상 가사를 볼 수 없어요. 연결을 해제하면 Lyncs 서버에 저장된 Spotify 연결 정보가 바로 지워져요.</p>
+    <p class="error" id="ownerError" role="alert"></p>
+  </section>
+
+  <!-- 가사 화면 -->
+  <main class="player" id="player" hidden>
+    <button type="button" class="now" id="nowBtn" aria-haspopup="dialog" aria-label="노래 정보 보기">
+      <img class="cover" id="cover" alt="">
+      <span class="now-text">
+        <span class="song" id="song"></span>
+        <span class="artist" id="artist"></span>
+      </span>
+      <span class="now-more" aria-hidden="true">›</span>
+    </button>
+
+    <section class="stage">
+      <div class="viewport" id="viewport">
+        <ol class="lines" id="lines"></ol>
+        <div class="status" id="status">
+          <div class="status-main" id="statusMain"></div>
+          <div class="status-sub" id="statusSub"></div>
+        </div>
+      </div>
+      <button type="button" class="follow" id="follow" hidden>지금 부르는 가사로</button>
+    </section>
+
+    <footer class="controls" id="controls">
+      <div class="progress"><div class="fill" id="fill"></div></div>
+      <div class="control-row">
+        <span class="time" id="time">0:00</span>
+        <div class="offset-group" role="group" aria-label="싱크 보정">
+          <button type="button" id="offMinus" aria-label="가사를 0.1초 늦게">−</button>
+          <button type="button" id="offset" class="offset" aria-label="싱크 보정값, 누르면 0으로">0.0s</button>
+          <button type="button" id="offPlus" aria-label="가사를 0.1초 빨리">+</button>
+        </div>
+        <button type="button" id="fullscreen" class="icon" aria-label="전체 화면">⛶</button>
+      </div>
+      <p class="hint">가사가 노래보다 빠르면 −, 느리면 + 를 누르세요. 화면을 누르면 이 버튼들이 다시 나와요.</p>
+    </footer>
+  </main>
+
+  <!-- 노래 정보 -->
+  <div class="sheet" id="info" hidden>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+      <button type="button" class="sheet-close" id="infoClose" aria-label="닫기">✕</button>
+      <img class="info-cover" id="infoCover" alt="">
+      <h2 class="info-title" id="infoTitle"></h2>
+      <p class="info-artist" id="infoArtist"></p>
+      <dl class="info-list" id="infoList"></dl>
+      <p class="info-credits-note" id="infoCreditsNote"></p>
+      <a class="secondary" id="infoSpotify" href="#" target="_blank" rel="noopener">Spotify에서 열기</a>
+    </div>
+  </div>
+
+  <script src="qrcode.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
